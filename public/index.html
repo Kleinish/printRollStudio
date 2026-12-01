@@ -167,7 +167,7 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
       <label>Gap between prints (in)<input type="number" id="sGap" min="0" max="2" step="0.05"></label>
       <label>Max sheet length (in)<input type="number" id="sMax" min="10" max="600" step="1"></label>
       <label class="full">Output resolution<select id="sPpi">
-        <option value="360">360 ppi (Epson native)</option><option value="300">300 ppi</option><option value="240">240 ppi</option><option value="180">180 ppi (smaller files)</option></select></label>
+        <option value="360">360 ppi</option><option value="300">300 ppi</option><option value="240">240 ppi</option><option value="180">180 ppi</option></select></label>
       <label class="full">New photos default to<select id="sDef"></select></label>
       <label class="full">Extra frame sizes (in), comma separated<input type="text" id="sCustom" placeholder="e.g. 3.5x5, 10x13"></label>
       <label class="chk full"><input type="checkbox" id="sRot"> Turn prints sideways on the roll to save paper</label>
@@ -176,10 +176,10 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
   </details>
 
   <details class="help">
-    <summary>Printing on the Epson 7800</summary>
+    <summary>Printing on Infomation</summary>
     <ol>
-      <li><b>Print…</b> opens the PDF in a new tab so you can print straight away. For the most control (color profiles, Epson roll options), download it and print from Acrobat or Photoshop. Each page is one sheet: the full roll width by the length in the file name.</li>
-      <li>In the Epson driver choose <b>Roll Paper</b> and make a custom paper size that matches the page (for example 24 × 38.5 in).</li>
+      <li><b>Print…</b> opens the PDF in a new tab so you can print straight away. For the most control (color profiles, roll options), download it and print from Acrobat or Photoshop. Each page is one sheet: the full roll width by the length in the file name.</li>
+      <li>In the printer driver, choose <b>Roll Paper</b> and make a custom paper size that matches the page (for example 24 × 38.5 in).</li>
       <li>Print at <b>100% / Actual size</b>. Turn off “Fit to page” and auto-rotate so measurements stay exact.</li>
       <li>Pick your paper's media type and its ICC profile. The file is in sRGB.</li>
       <li>Save the project after printing. If one print smears, open the project, choose <b>Reprint…</b> and print only that one.</li>
