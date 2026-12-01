@@ -114,9 +114,13 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .rprow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center}
 .rprow canvas{width:48px;height:48px;border-radius:5px}
 .rprow .nm{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.proj{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
-.proj>span:first-child{display:flex;flex-direction:column;font-size:14px}
-.proj .note{font-size:12.5px}
+.vsep{width:1px;align-self:stretch;margin:6px 2px;background:var(--line)}
+#setSum{font-weight:400;margin-left:6px;font-size:12.5px}
+.lh .btn.sm{gap:5px}
+.phead{display:flex;flex-direction:column;gap:6px}
+.phead h2{white-space:nowrap}
+.setall{display:flex;align-items:center;gap:8px}
+.setall select{flex:1}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:70;display:none;max-width:min(560px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .toast.on{display:block}
 .prog{height:4px;background:color-mix(in srgb,var(--bg) 30%,transparent);border-radius:4px;margin-top:8px;overflow:hidden}
@@ -132,35 +136,21 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
   <h1><svg class="logo" viewBox="0 0 26 26" aria-hidden="true"><rect x="3" y="2" width="20" height="6" rx="3" fill="var(--accent)"/><path d="M5 8h16v15H5z" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 11h4v5H8zM14 11h4v3h-4zM14 16h4v4h-4zM8 18h4v2H8z" fill="currentColor"/></svg>Roll Print Studio</h1>
   <div class="stats" id="stats"></div>
   <div class="acts">
-    <button class="btn" id="btnJpg" disabled title="Each photo resized to its frame size, as JPEG files">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>JPEGs</button>
+    <button class="btn" id="btnOpenProj" title="Open a saved project (.zip)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Open project</button>
+    <button class="btn" id="btnSaveProj" disabled title="Save photos, crops and layout in one file so you can reopen it and reprint">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM8 3v5h7V3M7 21v-7h10v7"/></svg>Save project</button>
+    <input type="file" id="projFile" accept=".zip,application/zip" hidden>
+    <span class="vsep" aria-hidden="true"></span>
     <button class="btn" id="btnReprint" disabled title="Make a short sheet with just the prints you need to redo">Reprint…</button>
-    <button class="btn" id="btnPdf" disabled title="Download the roll as a PDF, named with its size and print count">
+    <button class="btn pri" id="btnPdf" disabled title="Download the roll as a PDF, named with its size and print count">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>Download PDF</button>
-    <button class="btn pri" id="btnPrint" disabled title="Open the roll PDF in a new tab, ready to print">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print…</button>
   </div>
 </header>
 
 <aside>
-  <div class="drop" id="drop">
-    <strong>Add photos</strong>
-    <p>Drop JPEG, PNG or WebP files here, or a saved project. Each photo is cropped to a frame size as it comes in.</p>
-    <button class="btn pri" id="btnAdd">Choose photos…</button>
-    <input type="file" id="file" accept="image/*" multiple hidden>
-  </div>
-  <div class="proj"><span><b>Project</b><span class="note">Photos, crops and layout in one file, so you can reopen it later and reprint.</span></span>
-    <span class="row"><button class="btn sm" id="btnOpenProj">Open…</button><button class="btn sm" id="btnSaveProj" disabled>Save</button></span>
-    <input type="file" id="projFile" accept=".zip,application/zip" hidden></div>
-  <div class="sample" id="sampleNote" hidden><span>Showing sample photos so you can try the tools.</span><button class="btn sm" id="btnClearSamples">Clear</button></div>
-
-  <div class="lh"><h2 id="listTitle">Photos</h2>
-    <label class="row note">Set all to <select id="setAll" aria-label="Set every photo to size"></select></label>
-  </div>
-  <div class="list" id="list"></div>
-
-  <details id="settings" open>
-    <summary>Roll &amp; print settings</summary>
+  <details id="settings">
+    <summary>Canvas Settings <span class="note" id="setSum"></span></summary>
     <div class="grid2">
       <label>Roll width (in)<input type="number" id="sRoll" min="6" max="64" step="0.5"></label>
       <label>Edge margin (in)<input type="number" id="sMargin" min="0" max="2" step="0.05"></label>
@@ -174,11 +164,26 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
       <label class="chk full"><input type="checkbox" id="sMarks"> Print cut marks at the corners</label>
     </div>
   </details>
+  <div class="drop" id="drop">
+    <strong>Add photos</strong>
+    <p>Drop JPEG, PNG or WebP files here, or a saved project. Each photo is cropped to a frame size as it comes in.</p>
+    <button class="btn pri" id="btnAdd">Choose photos…</button>
+    <input type="file" id="file" accept="image/*" multiple hidden>
+  </div>
+  <div class="sample" id="sampleNote" hidden><span>Showing sample photos so you can try the tools.</span><button class="btn sm" id="btnClearSamples">Clear</button></div>
+
+  <div class="phead">
+    <div class="lh"><h2 id="listTitle">Photos</h2>
+      <button class="btn sm" id="btnJpg" disabled title="Download every photo resized to its frame size, as JPEGs in a zip"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h14"/></svg>All JPEGs</button></div>
+    <label class="setall note">Set all to <select id="setAll" aria-label="Set every photo to size"></select></label>
+  </div>
+  <div class="list" id="list"></div>
+
 
   <details class="help">
-    <summary>Printing Infomation</summary>
+    <summary>Printing Information</summary>
     <ol>
-      <li><b>Print…</b> opens the PDF in a new tab so you can print straight away. For the most control (color profiles, roll options), download it and print from Acrobat or Photoshop. Each page is one sheet: the full roll width by the length in the file name.</li>
+      <li><b>Download PDF</b> and open it in Acrobat or Photoshop. Each page is one sheet: the full roll width by the length in the file name.</li>
       <li>In the printer driver, choose <b>Roll Paper</b> and make a custom paper size that matches the page (for example 24 × 38.5 in).</li>
       <li>Print at <b>100% / Actual size</b>. Turn off “Fit to page” and auto-rotate so measurements stay exact.</li>
       <li>Pick your paper's media type and its ICC profile. The file is in sRGB.</li>
@@ -223,9 +228,9 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
 <div class="ov" id="rpOv" role="dialog" aria-modal="true" aria-labelledby="rpT">
   <div class="card">
     <div class="hd"><h2 id="rpT">Reprint</h2><button class="ib" id="rpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-    <p class="note" style="padding:0 18px">Pick the prints that came out wrong. They're packed onto a new, short sheet with the same crops, sizes and settings.</p>
+    <p class="note" style="padding:0 18px">Pick the prints that came out wrong. They're packed onto a new, short sheet with the same crops, sizes and settings, and downloaded as a PDF.</p>
     <div class="bd" id="rpList"></div>
-    <div class="ft"><span class="note" id="rpSum"></span><span class="row"><button class="btn" id="rpPdf">Download PDF</button><button class="btn pri" id="rpPrint">Print…</button></span></div>
+    <div class="ft"><span class="note" id="rpSum"></span><button class="btn pri" id="rpPdf">Download PDF</button></div>
   </div>
 </div>
 <div class="ov" id="askOv" role="alertdialog" aria-modal="true" aria-labelledby="askT">
@@ -449,14 +454,16 @@ function renderList(){
         <button class="btn sm" data-a="orient" title="Switch portrait / landscape framing">${p.land?'Landscape':'Portrait'}</button></div>
         <div class="ctl"><span class="qty"><button data-a="minus" aria-label="Fewer copies">−</button><span>${p.qty}</span><button data-a="plus" aria-label="More copies">+</button></span>
         <span class="badge ${qc}" title="${Math.round(e)} ppi at this size">${q} · ${Math.round(e)} ppi</span></div></div>
-      <div class="side-acts"><button class="ib" data-a="edit" aria-label="Edit crop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
-      <button class="ib" data-a="del" aria-label="Remove photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`}).join('');
+      <div class="side-acts"><button class="ib" data-a="edit" aria-label="Edit crop" title="Edit crop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2v16h16M2 6h16v16"/></svg></button>
+      <button class="ib" data-a="dl" aria-label="Download resized JPEG" title="Download this photo resized to its frame size"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg></button>
+      <button class="ib" data-a="del" aria-label="Remove photo" title="Remove photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button></div></div>`}).join('');
   L.querySelectorAll('.item').forEach(el=>drawThumb(el.querySelector('canvas'),photo(+el.dataset.id)));
 }
 $('list').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]'),it=e.target.closest('.item');if(!b||!it)return;
   const p=photo(+it.dataset.id),a=b.dataset.a;
   if(a==='edit')openEditor(st.photos.indexOf(p));
+  else if(a==='dl')downloadOne(p);
   else if(a==='orient'){p.land=!p.land;normCrop(p);repack()}
   else if(a==='plus'){p.qty=Math.min(50,p.qty+1);repack()}
   else if(a==='minus'){if(p.qty>1){p.qty--;removeLastCopy(p)}}
@@ -541,7 +548,7 @@ function renderStats(){
   for(const pl of st.place){const r=rect(pl);area+=r.w*r.h}
   const used=len?area/(len*st.set.roll)*100:0;
   $('stats').innerHTML=st.place.length?`<span><b>${st.place.length}</b>prints</span><span><b>${n}</b>sheet${n>1?'s':''}</span><span><b>${fmt(len)} in</b>of roll (${fmt(len/12)} ft)</span><span><b>${Math.round(used)}%</b>paper used</span>`:'';
-  $('btnPdf').disabled=$('btnPrint').disabled=$('btnJpg').disabled=$('btnReprint').disabled=!st.place.length||busy;
+  $('btnPdf').disabled=$('btnJpg').disabled=$('btnReprint').disabled=!st.place.length||busy;
   $('btnSaveProj').disabled=!st.photos.length||busy;
   const msgs=[],ov=overlaps(),tw=tooWide();
   if(ov.size)msgs.push(`${ov.size} prints overlap (dashed red). Move them apart or press Re-pack.`);
@@ -665,9 +672,12 @@ $('ov').addEventListener('pointerdown',e=>{if(e.target===$('ov'))closeEditor()})
 const SET=[['sRoll','roll',6,64],['sMargin','margin',0,2],['sGap','gap',0,2],['sMax','maxLen',10,600]];
 function syncSettings(){
   const S=st.set;SET.forEach(([id,k])=>$(id).value=S[k]);$('sPpi').value=S.ppi;$('sRot').checked=S.rot;$('sMarks').checked=S.marks;$('sCustom').value=S.custom;
-  $('sDef').innerHTML=sizeOptions(S.def);
+  $('sDef').innerHTML=sizeOptions(S.def);setSummary();
 }
-function saveSettings(){try{localStorage.setItem('rps-settings',JSON.stringify(st.set))}catch(e){}}
+function saveSettings(){try{localStorage.setItem('rps-settings',JSON.stringify(st.set))}catch(e){}setSummary()}
+function setSummary(){const S=st.set;$('setSum').textContent=`${fmt(S.roll)}" roll · ${fmt(S.gap)}" gap · ${S.ppi} ppi`}
+try{if(localStorage.getItem('rps-settings-open')==='1')$('settings').open=true}catch(e){}
+$('settings').addEventListener('toggle',()=>{try{localStorage.setItem('rps-settings-open',$('settings').open?'1':'0')}catch(e){}});
 SET.forEach(([id,k,a,b])=>$(id).addEventListener('change',e=>{const v=parseFloat(e.target.value);st.set[k]=isFinite(v)?clamp(v,a,b):st.set[k];
   if(st.set.maxLen<2*st.set.margin+2)st.set.maxLen=2*st.set.margin+2;e.target.value=st.set[k];saveSettings();repack()}));
 $('sPpi').onchange=e=>{st.set.ppi=+e.target.value;saveSettings()};
@@ -797,29 +807,18 @@ const tick=()=>new Promise(r=>setTimeout(r,0));
 function setBusy(b){busy=b;renderStats();rpSync()}
 
 // Build a PDF for a layout, then either download it or open it in the browser's PDF viewer to print.
-async function exportPdf(place,name,mode){
+async function exportPdf(place,name){
   if(busy||!place.length)return;
-  // the print tab has to be opened during the click, before the slow work, or the browser blocks it
-  let w=null;
-  if(mode==='print'){w=window.open('','_blank');
-    if(w){try{w.document.title='Preparing print…';w.document.body.style.cssText='font:16px system-ui,sans-serif;padding:48px;color:#444';w.document.body.textContent='Preparing the print file… this tab will show the PDF in a moment.'}catch(e){}}}
   setBusy(true);
   try{
     toast(`Rendering ${new Set(place.map(p=>p.pid)).size} photos at up to ${st.set.ppi} ppi…`,0);
     const b=await buildPdf(place,name);hideToast();
-    if(mode==='print'&&w&&!w.closed){
-      const url=URL.createObjectURL(b);w.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),15*60e3);
-      toast('The PDF opened in a new tab. Print it from there at Actual size / 100%.',6000);
-    }else{
-      if(mode==='print')toast('The browser blocked the print tab, so the PDF was downloaded instead.',6000);
-      await save(name+'.pdf',b);
-    }
-  }catch(e){console.error(e);if(w&&!w.closed)w.close();toast('Export failed: the browser ran out of memory. Try a lower output resolution or fewer photos per sheet.',7000)}
+    await save(name+'.pdf',b);
+  }catch(e){console.error(e);toast('Export failed: the browser ran out of memory. Try a lower output resolution or fewer photos per sheet.',7000)}
   setBusy(false);
 }
 function checkOverlaps(){if(overlaps().size){toast('Some prints overlap. Move them apart or press Re-pack before exporting.',5000);return false}return true}
-$('btnPdf').onclick=()=>{if(checkOverlaps())exportPdf(st.place,layoutName(),'download')};
-$('btnPrint').onclick=()=>{if(checkOverlaps())exportPdf(st.place,layoutName(),'print')};
+$('btnPdf').onclick=()=>{if(checkOverlaps())exportPdf(st.place,layoutName())};
 $('btnJpg').onclick=async()=>{
   if(busy)return;setBusy(true);
   try{
@@ -827,7 +826,7 @@ $('btnJpg').onclick=async()=>{
     for(let i=0;i<st.photos.length;i++){
       const p=st.photos[i],{img,url}=await loadImage(p.src);
       const jp=await renderPrint(p,img,S.ppi);URL.revokeObjectURL(url);
-      let base=p.name.replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|]+/g,'_')+`_${p.size}${p.land?'_landscape':''}`,nm=base+'.jpg',k=2;
+      let base=jpgBase(p),nm=base+'.jpg',k=2;
       while(seen.has(nm))nm=`${base}-${k++}.jpg`;seen.add(nm);
       files.push({name:nm,data:jp.bytes});progress((i+1)/st.photos.length);
       await tick();
@@ -838,6 +837,16 @@ $('btnJpg').onclick=async()=>{
   }catch(e){console.error(e);toast('Export failed: the browser ran out of memory. Try a lower output resolution.',7000)}
   setBusy(false);
 };
+
+function jpgBase(p){return p.name.replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|]+/g,'_')+`_${p.size}${p.land?'_landscape':''}`}
+async function downloadOne(p){
+  if(busy)return;setBusy(true);
+  try{toast(`Resizing ${p.name} to ${p.size.replace('x',' × ')} in at ${st.set.ppi} ppi…`,0);
+    const {img,url}=await loadImage(p.src),jp=await renderPrint(p,img,st.set.ppi);URL.revokeObjectURL(url);
+    hideToast();await save(jpgBase(p)+'.jpg',new Blob([jp.bytes],{type:'image/jpeg'}))}
+  catch(e){console.error(e);toast('Export failed: the browser ran out of memory. Try a lower output resolution.',7000)}
+  setBusy(false);
+}
 
 /* ---------- project files: a .zip holding project.json + the original photos ---------- */
 const safeName=n=>n.replace(/[\\/:*?"<>|\x00-\x1f]+/g,'_');
@@ -952,15 +961,14 @@ function rpSync(){
   if(!$('rpOv').classList.contains('on'))return;
   const pl=rpPlace();
   $('rpSum').textContent=pl.length?`${pl.length} print${pl.length>1?'s':''} on ${sheetCount(pl)>1?sheetCount(pl)+' sheets: ':''}${Array.from({length:sheetCount(pl)},(_,i)=>`${fmt(st.set.roll)} × ${fmt(sheetLen(i,pl))} in`).join(', ')}`:'Choose how many of each photo to reprint.';
-  $('rpPdf').disabled=$('rpPrint').disabled=!pl.length||busy;
+  $('rpPdf').disabled=!pl.length||busy;
 }
 $('rpList').addEventListener('click',e=>{
   const b=e.target.closest('[data-a]'),row=e.target.closest('.rprow');if(!b||!row)return;
   const id=+row.dataset.id;rp.n[id]=clamp((rp.n[id]||0)+(b.dataset.a==='p'?1:-1),0,50);
   b.parentElement.querySelector('span').textContent=rp.n[id];rpSync();
 });
-$('rpPdf').onclick=()=>{const pl=rpPlace();exportPdf(pl,'reprint-'+layoutName(pl),'download')};
-$('rpPrint').onclick=()=>{const pl=rpPlace();exportPdf(pl,'reprint-'+layoutName(pl),'print')};
+$('rpPdf').onclick=()=>{const pl=rpPlace();exportPdf(pl,'reprint-'+layoutName(pl))};
 $('rpClose').onclick=closeReprint;
 $('rpOv').addEventListener('pointerdown',e=>{if(e.target===$('rpOv'))closeReprint()});
 $('btnReprint').onclick=()=>openReprint();

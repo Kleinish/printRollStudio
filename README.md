@@ -7,8 +7,8 @@ Crop photos to standard frame sizes (4x6 up to 20x24), pack them onto a 24" roll
 - Crops each photo to a frame size on import; drag or zoom to adjust the crop.
 - Packs prints onto the roll to use as little paper as possible; drag prints to fine-tune.
 - **Download PDF** names the file with its size and print count, e.g. `24x31.5-9-prints-2026-12-01.pdf` (several sheets: `24x31.5+24x18-…`).
-- **Print…** opens the same PDF in a new tab, ready to print. Print it at Actual size / 100%.
-- **Project → Save** writes one `.zip` with the original photos, crops and layout. Open it later (or drop it on the page) to pick up where you left off.
+- **Save project** (header) writes one `.zip` with the original photos, crops and layout. Use **Open project** later (or drop it on the page) to pick up where you left off.
+- **Resized JPEGs**: the download icon on each photo saves that photo at its frame size; **All JPEGs** above the list saves them all as a zip.
 - **Reprint…** makes a short sheet with only the prints you need to redo, with the same crops and sizes.
 
 It's a static site. All the image work happens in the visitor's browser, and photos are never uploaded, so it needs no server code, storage or secrets.
