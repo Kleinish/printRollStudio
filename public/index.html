@@ -106,7 +106,18 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .qbox{border-radius:8px;padding:10px;background:var(--panel2);font-size:13px}
 .qbox b{font-size:20px;display:block}
 .ed .foot{margin-top:auto;display:flex;gap:8px;justify-content:space-between}
-.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:min(560px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.card{background:var(--panel);border-radius:14px;width:min(600px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.card .hd{display:flex;align-items:center;justify-content:space-between;padding:14px 12px 8px 18px}
+.card .hd h2{font-size:17px;margin:0}
+.card .bd{overflow-y:auto;padding:10px 18px;display:flex;flex-direction:column;gap:8px}
+.card .ft{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line)}
+.rprow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center}
+.rprow canvas{width:48px;height:48px;border-radius:5px}
+.rprow .nm{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.proj>span:first-child{display:flex;flex-direction:column;font-size:14px}
+.proj .note{font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:70;display:none;max-width:min(560px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .toast.on{display:block}
 .prog{height:4px;background:color-mix(in srgb,var(--bg) 30%,transparent);border-radius:4px;margin-top:8px;overflow:hidden}
 .prog i{display:block;height:100%;background:var(--accent);width:0;transition:width .2s}
@@ -122,19 +133,25 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
   <div class="stats" id="stats"></div>
   <div class="acts">
     <button class="btn" id="btnJpg" disabled title="Each photo resized to its frame size, as JPEG files">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>Resized JPEGs</button>
-    <button class="btn pri" id="btnPdf" disabled>
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print PDF for roll</button>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>JPEGs</button>
+    <button class="btn" id="btnReprint" disabled title="Make a short sheet with just the prints you need to redo">Reprint…</button>
+    <button class="btn" id="btnPdf" disabled title="Download the roll as a PDF, named with its size and print count">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0 5-5m-5 5-5-5M4 19h16"/></svg>Download PDF</button>
+    <button class="btn pri" id="btnPrint" disabled title="Open the roll PDF in a new tab, ready to print">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-7h16v7h-2M7 14h10v7H7z"/></svg>Print…</button>
   </div>
 </header>
 
 <aside>
   <div class="drop" id="drop">
     <strong>Add photos</strong>
-    <p>Drop JPEG, PNG or WebP files here. Each one is cropped to a frame size as it comes in.</p>
+    <p>Drop JPEG, PNG or WebP files here, or a saved project. Each photo is cropped to a frame size as it comes in.</p>
     <button class="btn pri" id="btnAdd">Choose photos…</button>
     <input type="file" id="file" accept="image/*" multiple hidden>
   </div>
+  <div class="proj"><span><b>Project</b><span class="note">Photos, crops and layout in one file, so you can reopen it later and reprint.</span></span>
+    <span class="row"><button class="btn sm" id="btnOpenProj">Open…</button><button class="btn sm" id="btnSaveProj" disabled>Save</button></span>
+    <input type="file" id="projFile" accept=".zip,application/zip" hidden></div>
   <div class="sample" id="sampleNote" hidden><span>Showing sample photos so you can try the tools.</span><button class="btn sm" id="btnClearSamples">Clear</button></div>
 
   <div class="lh"><h2 id="listTitle">Photos</h2>
@@ -161,10 +178,11 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
   <details class="help">
     <summary>Printing on the Epson 7800</summary>
     <ol>
-      <li>Open the PDF in Acrobat or Photoshop. Each page is one sheet: the full roll width by the length shown above it.</li>
+      <li><b>Print…</b> opens the PDF in a new tab so you can print straight away. For the most control (color profiles, Epson roll options), download it and print from Acrobat or Photoshop. Each page is one sheet: the full roll width by the length in the file name.</li>
       <li>In the Epson driver choose <b>Roll Paper</b> and make a custom paper size that matches the page (for example 24 × 38.5 in).</li>
       <li>Print at <b>100% / Actual size</b>. Turn off “Fit to page” and auto-rotate so measurements stay exact.</li>
       <li>Pick your paper's media type and its ICC profile. The file is in sRGB.</li>
+      <li>Save the project after printing. If one print smears, open the project, choose <b>Reprint…</b> and print only that one.</li>
       <li>The 0.25" edge margin keeps prints clear of the printer's 0.12" roll side margins, so nothing gets clipped.</li>
     </ol>
   </details>
@@ -176,6 +194,7 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
     <span class="sp"></span>
     <button class="btn sm" id="tRot" disabled title="Turn on roll (R)">Turn 90°</button>
     <button class="btn sm" id="tEdit" disabled title="Edit crop (Enter)">Edit crop</button>
+    <button class="btn sm" id="tReprint" disabled title="Reprint this photo on a short sheet">Reprint</button>
     <button class="btn sm" id="tDel" disabled title="Remove this copy (Delete)">Remove copy</button>
     <button class="btn sm" id="tUndo" disabled title="Undo layout change (Ctrl+Z)">Undo</button>
     <button class="btn sm" id="tPack" title="Re-arrange everything to use the least paper">Re-pack</button>
@@ -199,6 +218,21 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
       <p class="note">Drag the photo to choose what stays in the frame. Scroll or use the slider to zoom.</p>
       <div class="foot"><button class="btn" id="edReset">Reset crop</button><button class="btn pri" id="edDone">Done</button></div>
     </div>
+  </div>
+</div>
+<div class="ov" id="rpOv" role="dialog" aria-modal="true" aria-labelledby="rpT">
+  <div class="card">
+    <div class="hd"><h2 id="rpT">Reprint</h2><button class="ib" id="rpClose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <p class="note" style="padding:0 18px">Pick the prints that came out wrong. They're packed onto a new, short sheet with the same crops, sizes and settings.</p>
+    <div class="bd" id="rpList"></div>
+    <div class="ft"><span class="note" id="rpSum"></span><span class="row"><button class="btn" id="rpPdf">Download PDF</button><button class="btn pri" id="rpPrint">Print…</button></span></div>
+  </div>
+</div>
+<div class="ov" id="askOv" role="alertdialog" aria-modal="true" aria-labelledby="askT">
+  <div class="card" style="width:min(440px,100%)">
+    <div class="hd"><h2 id="askT"></h2></div>
+    <p id="askM" style="margin:0;padding:0 18px 6px"></p>
+    <div class="ft" style="justify-content:flex-end"><span class="row"><button class="btn" id="askNo">Cancel</button><button class="btn pri" id="askOk">OK</button></span></div>
   </div>
 </div>
 <div class="toast" id="toast"><span id="toastMsg"></span><div class="prog" id="prog" hidden><i id="progBar"></i></div></div>
@@ -247,8 +281,19 @@ async function loadImage(blob){
   try{await img.decode()}catch(e){URL.revokeObjectURL(url);throw e}
   return {img,url};
 }
+async function makePreview(f){
+  const {img,url}=await loadImage(f);
+  const W=img.naturalWidth,H=img.naturalHeight,k=Math.min(1,1600/Math.max(W,H));
+  const prev=document.createElement('canvas');prev.width=Math.round(W*k);prev.height=Math.round(H*k);
+  const c=prev.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(img,0,0,prev.width,prev.height);
+  URL.revokeObjectURL(url);
+  return {W,H,prev};
+}
 async function addFiles(files,opts={}){
-  files=[...files].filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|tiff?|gif|bmp|avif)$/i.test(f.name));
+  files=[...files];
+  const proj=files.find(f=>/\.zip$/i.test(f.name)||f.type==='application/zip');
+  if(proj&&!opts.sample){openProject(proj);return}
+  files=files.filter(f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|heic|heif|tiff?|gif|bmp|avif)$/i.test(f.name));
   if(!files.length)return;
   if(!opts.sample&&st.photos.some(p=>p.sample)){st.photos=st.photos.filter(p=>!p.sample);st.place=st.place.filter(pl=>st.photos.some(p=>p.id===pl.pid))}
   const bad=[];
@@ -256,12 +301,7 @@ async function addFiles(files,opts={}){
   for(let i=0;i<files.length;i++){
     const f=files[i];
     try{
-      const {img,url}=await loadImage(f);
-      const W=img.naturalWidth,H=img.naturalHeight;
-      const k=Math.min(1,1600/Math.max(W,H));
-      const prev=document.createElement('canvas');prev.width=Math.round(W*k);prev.height=Math.round(H*k);
-      const c=prev.getContext('2d');c.imageSmoothingQuality='high';c.drawImage(img,0,0,prev.width,prev.height);
-      URL.revokeObjectURL(url);
+      const {W,H,prev}=await makePreview(f);
       const o=opts.meta?.[i]||{};
       st.photos.push({id:++st.seq,name:f.name,src:f,w:W,h:H,prev,size:o.size||st.set.def,land:o.land??(W>H),crop:{cx:.5,cy:.5,z:1},qty:o.qty||1,sample:!!opts.sample});
     }catch(e){bad.push(f.name)}
@@ -298,13 +338,29 @@ function addSky(sky,x,y,w){
   const m=[];for(const s of out){const l=m[m.length-1];if(l&&Math.abs(l.y-s.y)<1e-6)l.w+=s.w;else m.push({...s})}
   return m;
 }
+// Greedy packing depends on item order and orientation, so try a few combinations and keep the shortest roll.
+const ORDERS=[(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h,(a,b)=>b.w*b.h-a.w*a.h,(a,b)=>Math.min(b.w,b.h)-Math.min(a.w,a.h)||b.w*b.h-a.w*a.h];
 function packItems(items){
+  const S=st.set;let best=null;
+  for(const order of ORDERS)for(const orient of S.rot?['auto','across','along']:['auto']){
+    const out=packOnce([...items].sort(order),orient),L=packLength(out,items);
+    if(!best||L<best.L-1e-6)best={out,L};
+  }
+  return best?best.out:[];
+}
+function packLength(out,items){
+  const by=new Map(items.map(it=>[it.key,it])),len=[];
+  for(const pl of out){const it=by.get(pl.key),h=pl.rot?it.w:it.h;len[pl.sheet]=Math.max(len[pl.sheet]||0,pl.y+h)}
+  return len.reduce((a,b)=>a+(b||0),0)+len.length*1000;// fewer sheets first, then less paper
+}
+function packOnce(items,orient){
   const S=st.set,G=S.gap,UW=S.roll-2*S.margin,W=UW+G,ML=Math.max(1,S.maxLen-2*S.margin);
   const sheets=[],out=[];
-  items.sort((a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h);
   for(const it of items){
-    const cands=[{w:it.w,h:it.h,rot:false}];
+    let cands=[{w:it.w,h:it.h,rot:false}];
     if(S.rot&&it.w!==it.h)cands.push({w:it.h,h:it.w,rot:true});
+    // 'across' lays the long side across the roll, 'along' lays it down the roll, when that still fits
+    if(orient!=='auto'&&cands.length>1){const pick=cands.filter(c=>orient==='across'?c.w>=c.h:c.w<=c.h).filter(c=>c.w<=UW+1e-6);if(pick.length)cands=pick}
     const ok=cands.filter(c=>c.w<=UW+1e-6);
     let best=null;
     for(let si=0;si<sheets.length&&!best;si++){
@@ -336,11 +392,17 @@ function repack(keepUndo){
 
 /* ---------- geometry helpers ---------- */
 const photo=id=>st.photos.find(p=>p.id===id);
+const stamp=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 function rect(pl){const p=photo(pl.pid),d=dims(p);return pl.rot?{x:pl.x,y:pl.y,w:d.h,h:d.w}:{x:pl.x,y:pl.y,w:d.w,h:d.h}}
-function sheetCount(){return st.place.reduce((m,pl)=>Math.max(m,pl.sheet+1),0)}
-function sheetLen(si){
-  let m=0;for(const pl of st.place)if(pl.sheet===si){const r=rect(pl);m=Math.max(m,r.y+r.h)}
+function sheetCount(place=st.place){return place.reduce((m,pl)=>Math.max(m,pl.sheet+1),0)}
+function sheetLen(si,place=st.place){
+  let m=0;for(const pl of place)if(pl.sheet===si){const r=rect(pl);m=Math.max(m,r.y+r.h)}
   return Math.ceil((m+st.set.margin)*4)/4;
+}
+// e.g. "24x31.5-9-prints-2026-12-01" (several sheets: "24x31.5+24x18-12-prints-…")
+function layoutName(place=st.place){
+  const n=place.length,dimsTxt=Array.from({length:sheetCount(place)},(_,i)=>`${fmt(st.set.roll)}x${fmt(sheetLen(i,place))}`).join('+');
+  return `${dimsTxt}-${n}-print${n===1?'':'s'}-${stamp()}`;
 }
 function overlaps(){
   const bad=new Set(),E=1e-4;
@@ -463,7 +525,7 @@ function drawSheets(){
       if(bad.has(pl.key)){c.strokeStyle='#e11d48';c.lineWidth=3;c.setLineDash([6,4]);c.strokeRect(X+1.5,Y+1.5,W-3,H-3);c.setLineDash([])}
       if(pl.key===st.sel){c.strokeStyle='#d1006c';c.lineWidth=3;c.strokeRect(X-1.5,Y-1.5,W+3,H+3)}
     }
-    const sl=$('sl'+v.si);if(sl)sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${st.place.filter(pl=>pl.sheet===v.si).length} prints`;
+    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'}`}
   }
 }
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
@@ -479,7 +541,8 @@ function renderStats(){
   for(const pl of st.place){const r=rect(pl);area+=r.w*r.h}
   const used=len?area/(len*st.set.roll)*100:0;
   $('stats').innerHTML=st.place.length?`<span><b>${st.place.length}</b>prints</span><span><b>${n}</b>sheet${n>1?'s':''}</span><span><b>${fmt(len)} in</b>of roll (${fmt(len/12)} ft)</span><span><b>${Math.round(used)}%</b>paper used</span>`:'';
-  $('btnPdf').disabled=$('btnJpg').disabled=!st.place.length;
+  $('btnPdf').disabled=$('btnPrint').disabled=$('btnJpg').disabled=$('btnReprint').disabled=!st.place.length||busy;
+  $('btnSaveProj').disabled=!st.photos.length||busy;
   const msgs=[],ov=overlaps(),tw=tooWide();
   if(ov.size)msgs.push(`${ov.size} prints overlap (dashed red). Move them apart or press Re-pack.`);
   if(tw.length)msgs.push(`Too wide for a ${fmt(st.set.roll)}" roll: ${tw.map(p=>esc(p.name)+' ('+p.size+')').join(', ')}.`);
@@ -487,7 +550,7 @@ function renderStats(){
 }
 function renderSel(){
   const pl=st.place.find(x=>x.key===st.sel);
-  ['tRot','tEdit','tDel'].forEach(id=>$(id).disabled=!pl);$('tUndo').disabled=!st.undo.length;
+  ['tRot','tEdit','tDel','tReprint'].forEach(id=>$(id).disabled=!pl);$('tUndo').disabled=!st.undo.length;
   if(pl){const p=photo(pl.pid),r=rect(pl);$('selInfo').innerHTML=`<b>${esc(p.name)}</b> · ${p.size.replace('x',' × ')} in · at ${fmt(r.x)}", ${fmt(r.y)}" · <kbd>←↑→↓</kbd> nudges 1/8"`}
   else $('selInfo').textContent=st.place.length?'Click a print to select it. Drag to move it.':'Prints will appear here.';
 }
@@ -534,6 +597,8 @@ function delSel(){
 }
 $('tRot').onclick=rotSel;$('tEdit').onclick=editSel;$('tDel').onclick=delSel;$('tUndo').onclick=undo;$('tPack').onclick=()=>repack();
 document.addEventListener('keydown',e=>{
+  if(askClose){if(e.key==='Escape')askClose();return}
+  if($('rpOv').classList.contains('on')){if(e.key==='Escape')closeReprint();return}
   if(st.editIdx>=0){if(e.key==='Escape')closeEditor();return}
   if(/INPUT|SELECT|TEXTAREA/.test(e.target.tagName))return;
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undo();return}
@@ -644,13 +709,13 @@ function setDpi(u,ppi){// JFIF APP0 density -> pixels per inch
 }
 
 /* ---------- export: PDF writer ---------- */
-async function buildPdf(){
+async function buildPdf(place=st.place,title=''){
   const S=st.set,enc=new TextEncoder(),parts=[],offs=[];let off=0,n=2;
   const put=d=>{const u=typeof d==='string'?enc.encode(d):d;parts.push(u);off+=u.length};
   const begin=num=>{offs[num]=off;put(`${num} 0 obj\n`)};
   const f=v=>(Math.round(v*1000)/1000).toString();
   put('%PDF-1.4\n%âãÏÓ\n');
-  const used=[...new Set(st.place.map(pl=>pl.pid))],xo={};
+  const used=[...new Set(place.map(pl=>pl.pid))],xo={};
   for(let i=0;i<used.length;i++){
     const p=photo(used[i]);
     const {img,url}=await loadImage(p.src);
@@ -667,10 +732,10 @@ async function buildPdf(){
     await new Promise(r=>setTimeout(r,0));
   }
   const kids=[];
-  for(let si=0;si<sheetCount();si++){
-    const Wp=S.roll*72,Hp=sheetLen(si)*72;let cs='',res='';
+  for(let si=0;si<sheetCount(place);si++){
+    const Wp=S.roll*72,Hp=sheetLen(si,place)*72;let cs='',res='';
     const names=new Set();
-    for(const pl of st.place){
+    for(const pl of place){
       if(pl.sheet!==si)continue;
       const p=photo(pl.pid),d=dims(p),r=rect(pl),w=d.w*72,h=d.h*72,x=r.x*72,yb=Hp-(r.y+r.h)*72;
       names.add(p.id);
@@ -689,12 +754,15 @@ async function buildPdf(){
   }
   begin(2);put(`<< /Type /Pages /Kids [${kids.map(k=>k+' 0 R').join(' ')}] /Count ${kids.length} >>\nendobj\n`);
   begin(1);put('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  const info=++n;begin(info);put(`<< /Title (${pdfText(title)}) /Creator (Roll Print Studio) >>\nendobj\n`);
   const xref=off;let x=`xref\n0 ${n+1}\n0000000000 65535 f \n`;
   for(let i=1;i<=n;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
-  put(x+`trailer\n<< /Size ${n+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  put(x+`trailer\n<< /Size ${n+1} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   progress(1);
   return new Blob(parts,{type:'application/pdf'});
 }
+
+function pdfText(t){return String(t).replace(/[^\x20-\x7e]/g,'').replace(/([\\()])/g,'\\$1')}
 
 /* ---------- export: zip (store) ---------- */
 const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c}return t})();
@@ -724,19 +792,36 @@ async function save(name,blob){
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast(`Saved ${name}`,3500);
 }
-const stamp=()=>new Date().toISOString().slice(0,10);
 let busy=false;
-$('btnPdf').onclick=async()=>{
-  if(busy)return;
-  if(overlaps().size){toast('Some prints overlap. Move them apart or press Re-pack before exporting.',5000);return}
-  busy=true;$('btnPdf').disabled=true;
-  try{toast(`Rendering ${new Set(st.place.map(p=>p.pid)).size} photos at up to ${st.set.ppi} ppi…`,0);const b=await buildPdf();hideToast();
-    await save(`roll-${fmt(st.set.roll)}in-${sheetCount()}sheet${sheetCount()>1?'s':''}-${stamp()}.pdf`,b)}
-  catch(e){console.error(e);toast('Export failed: the browser ran out of memory. Try a lower output resolution or fewer photos per sheet.',7000)}
-  busy=false;$('btnPdf').disabled=!st.place.length;
-};
+const tick=()=>new Promise(r=>setTimeout(r,0));
+function setBusy(b){busy=b;renderStats();rpSync()}
+
+// Build a PDF for a layout, then either download it or open it in the browser's PDF viewer to print.
+async function exportPdf(place,name,mode){
+  if(busy||!place.length)return;
+  // the print tab has to be opened during the click, before the slow work, or the browser blocks it
+  let w=null;
+  if(mode==='print'){w=window.open('','_blank');
+    if(w){try{w.document.title='Preparing print…';w.document.body.style.cssText='font:16px system-ui,sans-serif;padding:48px;color:#444';w.document.body.textContent='Preparing the print file… this tab will show the PDF in a moment.'}catch(e){}}}
+  setBusy(true);
+  try{
+    toast(`Rendering ${new Set(place.map(p=>p.pid)).size} photos at up to ${st.set.ppi} ppi…`,0);
+    const b=await buildPdf(place,name);hideToast();
+    if(mode==='print'&&w&&!w.closed){
+      const url=URL.createObjectURL(b);w.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),15*60e3);
+      toast('The PDF opened in a new tab. Print it from there at Actual size / 100%.',6000);
+    }else{
+      if(mode==='print')toast('The browser blocked the print tab, so the PDF was downloaded instead.',6000);
+      await save(name+'.pdf',b);
+    }
+  }catch(e){console.error(e);if(w&&!w.closed)w.close();toast('Export failed: the browser ran out of memory. Try a lower output resolution or fewer photos per sheet.',7000)}
+  setBusy(false);
+}
+function checkOverlaps(){if(overlaps().size){toast('Some prints overlap. Move them apart or press Re-pack before exporting.',5000);return false}return true}
+$('btnPdf').onclick=()=>{if(checkOverlaps())exportPdf(st.place,layoutName(),'download')};
+$('btnPrint').onclick=()=>{if(checkOverlaps())exportPdf(st.place,layoutName(),'print')};
 $('btnJpg').onclick=async()=>{
-  if(busy)return;busy=true;$('btnJpg').disabled=true;
+  if(busy)return;setBusy(true);
   try{
     const S=st.set,files=[],seen=new Set();toast(`Resizing ${st.photos.length} photos to ${S.ppi} ppi…`,0);
     for(let i=0;i<st.photos.length;i++){
@@ -745,14 +830,141 @@ $('btnJpg').onclick=async()=>{
       let base=p.name.replace(/\.[^.]+$/,'').replace(/[\\/:*?"<>|]+/g,'_')+`_${p.size}${p.land?'_landscape':''}`,nm=base+'.jpg',k=2;
       while(seen.has(nm))nm=`${base}-${k++}.jpg`;seen.add(nm);
       files.push({name:nm,data:jp.bytes});progress((i+1)/st.photos.length);
-      await new Promise(r=>setTimeout(r,0));
+      await tick();
     }
     hideToast();
     if(files.length===1)await save(files[0].name,new Blob([files[0].data],{type:'image/jpeg'}));
     else await save(`resized-photos-${S.ppi}ppi-${stamp()}.zip`,zip(files));
   }catch(e){console.error(e);toast('Export failed: the browser ran out of memory. Try a lower output resolution.',7000)}
-  busy=false;$('btnJpg').disabled=!st.place.length;
+  setBusy(false);
 };
+
+/* ---------- project files: a .zip holding project.json + the original photos ---------- */
+const safeName=n=>n.replace(/[\\/:*?"<>|\x00-\x1f]+/g,'_');
+$('btnSaveProj').onclick=async()=>{
+  if(busy||!st.photos.length)return;setBusy(true);
+  try{
+    toast('Packing the project…',0);
+    const files=[],photos=[];
+    for(let i=0;i<st.photos.length;i++){
+      const p=st.photos[i],file=`photos/${p.id}-${safeName(p.name)}`;
+      files.push({name:file,data:new Uint8Array(await p.src.arrayBuffer())});
+      photos.push({id:p.id,name:p.name,file,type:p.src.type||'',size:p.size,land:p.land,crop:p.crop,qty:p.qty,sample:p.sample});
+      progress((i+1)/st.photos.length);await tick();
+    }
+    const json={app:'roll-print-studio',version:1,saved:new Date().toISOString(),settings:st.set,photos,place:st.place};
+    files.unshift({name:'project.json',data:new TextEncoder().encode(JSON.stringify(json,null,1))});
+    hideToast();await save(`project-${layoutName()}.zip`,zip(files));
+  }catch(e){console.error(e);toast('Could not save the project: '+(e.message||e),7000)}
+  setBusy(false);
+};
+$('btnOpenProj').onclick=()=>$('projFile').click();
+$('projFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)openProject(f)};
+
+async function unzip(blob){
+  const buf=new Uint8Array(await blob.arrayBuffer()),dv=new DataView(buf.buffer),dec=new TextDecoder();
+  let e=-1;for(let i=buf.length-22;i>=Math.max(0,buf.length-65557);i--)if(dv.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw new Error('not a zip file');
+  const count=dv.getUint16(e+10,true);let p=dv.getUint32(e+16,true);const out={};
+  for(let k=0;k<count;k++){
+    if(dv.getUint32(p,true)!==0x02014b50)throw new Error('damaged zip');
+    const method=dv.getUint16(p+10,true),csize=dv.getUint32(p+20,true),nlen=dv.getUint16(p+28,true),xlen=dv.getUint16(p+30,true),clen=dv.getUint16(p+32,true),loc=dv.getUint32(p+42,true);
+    const name=dec.decode(buf.subarray(p+46,p+46+nlen));p+=46+nlen+xlen+clen;
+    const start=loc+30+dv.getUint16(loc+26,true)+dv.getUint16(loc+28,true),raw=buf.subarray(start,start+csize);
+    if(method===0)out[name]=raw;
+    else if(method===8){
+      if(typeof DecompressionStream==='undefined')throw new Error('this browser cannot read compressed zips');
+      out[name]=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    }else throw new Error('unsupported zip compression');
+  }
+  return out;
+}
+async function openProject(file){
+  if(busy)return;
+  if(st.photos.some(p=>!p.sample)&&!await ask('Open this project?','Your current photos and layout will be replaced. Save the current project first if you want to keep it.','Open project'))return;
+  setBusy(true);
+  try{
+    toast('Opening project…',0);
+    const files=await unzip(file);
+    if(!files['project.json'])throw new Error('this zip is not a Roll Print Studio project');
+    const j=JSON.parse(new TextDecoder().decode(files['project.json']));
+    if(j.app!=='roll-print-studio'||!Array.isArray(j.photos))throw new Error('this zip is not a Roll Print Studio project');
+    const photos=[],missing=[];
+    for(let i=0;i<j.photos.length;i++){
+      const q=j.photos[i],bytes=files[q.file];
+      if(!bytes){missing.push(q.name);continue}
+      try{
+        const f=new File([bytes],q.name,{type:q.type||'image/jpeg'}),{W,H,prev}=await makePreview(f);
+        const size=typeof q.size==='string'&&/^\d+(\.\d+)?x\d+(\.\d+)?$/.test(q.size)?q.size:st.set.def;
+        photos.push({id:+q.id,name:String(q.name),src:f,w:W,h:H,prev,size,land:!!q.land,
+          crop:{cx:clamp(+q.crop?.cx||.5,0,1),cy:clamp(+q.crop?.cy||.5,0,1),z:clamp(+q.crop?.z||1,1,5)},qty:clamp(Math.round(+q.qty||1),1,50),sample:!!q.sample});
+      }catch(e){missing.push(q.name)}
+      progress((i+1)/j.photos.length);
+    }
+    // settings first: the saved layout was made with them
+    const S=j.settings||{};
+    for(const [,k,lo,hi] of SET)if(isFinite(+S[k]))st.set[k]=clamp(+S[k],lo,hi);
+    if([360,300,240,180].includes(+S.ppi))st.set.ppi=+S.ppi;
+    for(const k of ['rot','marks'])if(typeof S[k]==='boolean')st.set[k]=S[k];
+    if(typeof S.custom==='string')st.set.custom=S.custom;
+    for(const p of photos)if(!sizes().includes(p.size))st.set.custom=(st.set.custom?st.set.custom+', ':'')+p.size;
+    saveSettings();syncSettings();
+    st.photos=photos;st.seq=photos.reduce((m,p)=>Math.max(m,p.id),0);st.sel=null;st.undo=[];
+    const want=new Set(photos.flatMap(p=>Array.from({length:p.qty},(_,c)=>`${p.id}:${c}`)));
+    const place=Array.isArray(j.place)?j.place.filter(pl=>pl&&want.has(pl.key)).map(pl=>({key:pl.key,pid:+pl.pid,sheet:Math.max(0,Math.round(+pl.sheet||0)),x:+pl.x||0,y:+pl.y||0,rot:!!pl.rot})):[];
+    hideToast();
+    if(place.length===want.size){st.place=place;compactSheets();renderAll()}else repack(true);
+    toast(`Opened ${file.name}: ${photos.length} photos, ${st.place.length} prints.`+(missing.length?` Could not read: ${missing.join(', ')}.`:''),missing.length?8000:4000);
+  }catch(e){console.error(e);toast('Could not open the project: '+(e.message||e),7000)}
+  setBusy(false);
+}
+
+/* ---------- confirm dialog ---------- */
+function ask(title,msg,ok){
+  return new Promise(res=>{
+    $('askT').textContent=title;$('askM').textContent=msg;$('askOk').textContent=ok;$('askOv').classList.add('on');$('askOk').focus();
+    const done=v=>{$('askOv').classList.remove('on');$('askOk').onclick=$('askNo').onclick=null;askClose=null;res(v)};
+    $('askOk').onclick=()=>done(true);$('askNo').onclick=()=>done(false);askClose=()=>done(false);
+  });
+}
+let askClose=null;
+
+/* ---------- reprint: pick photos and copies, pack them onto a short new sheet ---------- */
+const rp={n:{}};
+function openReprint(pid){
+  rp.n={};if(pid)rp.n[pid]=1;
+  $('rpOv').classList.add('on');renderReprint();
+}
+function closeReprint(){$('rpOv').classList.remove('on')}
+function rpPlace(){
+  const items=[];
+  for(const p of st.photos){const k=rp.n[p.id]||0,{w,h}=dims(p);for(let c=0;c<k;c++)items.push({key:`r${p.id}:${c}`,pid:p.id,w,h})}
+  return packItems(items);
+}
+function renderReprint(){
+  $('rpList').innerHTML=st.photos.map(p=>`<div class="rprow" data-id="${p.id}"><canvas></canvas>
+    <div><div class="nm" title="${esc(p.name)}">${esc(p.name)}</div><div class="note">${p.size.replace('x',' × ')} in · ${p.qty} on the roll</div></div>
+    <span class="qty"><button data-a="m" aria-label="Fewer reprints">−</button><span>${rp.n[p.id]||0}</span><button data-a="p" aria-label="More reprints">+</button></span></div>`).join('');
+  $('rpList').querySelectorAll('.rprow').forEach(el=>drawThumb(el.querySelector('canvas'),photo(+el.dataset.id)));
+  rpSync();
+}
+function rpSync(){
+  if(!$('rpOv').classList.contains('on'))return;
+  const pl=rpPlace();
+  $('rpSum').textContent=pl.length?`${pl.length} print${pl.length>1?'s':''} on ${sheetCount(pl)>1?sheetCount(pl)+' sheets: ':''}${Array.from({length:sheetCount(pl)},(_,i)=>`${fmt(st.set.roll)} × ${fmt(sheetLen(i,pl))} in`).join(', ')}`:'Choose how many of each photo to reprint.';
+  $('rpPdf').disabled=$('rpPrint').disabled=!pl.length||busy;
+}
+$('rpList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]'),row=e.target.closest('.rprow');if(!b||!row)return;
+  const id=+row.dataset.id;rp.n[id]=clamp((rp.n[id]||0)+(b.dataset.a==='p'?1:-1),0,50);
+  b.parentElement.querySelector('span').textContent=rp.n[id];rpSync();
+});
+$('rpPdf').onclick=()=>{const pl=rpPlace();exportPdf(pl,'reprint-'+layoutName(pl),'download')};
+$('rpPrint').onclick=()=>{const pl=rpPlace();exportPdf(pl,'reprint-'+layoutName(pl),'print')};
+$('rpClose').onclick=closeReprint;
+$('rpOv').addEventListener('pointerdown',e=>{if(e.target===$('rpOv'))closeReprint()});
+$('btnReprint').onclick=()=>openReprint();
+$('tReprint').onclick=()=>{const pl=st.place.find(x=>x.key===st.sel);if(pl)openReprint(pl.pid)};
 
 /* ---------- sample photos ---------- */
 async function samples(){
