@@ -1,0 +1,48 @@
+# Roll Print Studio
+
+Crop photos to standard frame sizes (4x6 up to 20x24), pack them onto a 24" roll, and export a print-ready PDF for a large-format printer.
+
+It's a static site. All the image work happens in the visitor's browser, and photos are never uploaded, so it needs no server code, storage or secrets.
+
+```
+public/
+  index.html     the whole app (HTML, CSS, JS in one file)
+  favicon.svg
+  _headers       security + cache headers (works on both Workers and Pages)
+wrangler.jsonc   Workers config (serves ./public as static assets)
+package.json     dev/deploy scripts
+```
+
+## Setup (once)
+
+1. Install Node.js 18 or newer.
+2. In this folder, run `npm install`.
+3. Run `npx wrangler login`. A browser opens so you can sign in to Cloudflare.
+
+## Option A: Cloudflare Workers (recommended)
+
+```
+npm run dev       # local preview at http://localhost:8787
+npm run deploy    # publishes to https://printrollstudio.<your-subdomain>.workers.dev
+```
+
+To use your own domain, open Workers & Pages → printrollstudio → Settings → Domains & Routes in the Cloudflare dashboard.
+
+## Option B: Cloudflare Pages
+
+```
+npm run dev:pages      # local preview at http://localhost:8788
+npm run deploy:pages   # publishes to https://printrollstudio.pages.dev
+```
+
+The first deploy creates the Pages project and may ask which production branch to use. Any answer works (e.g. `main`). Wrangler may warn that `wrangler.jsonc` has no `pages_build_output_dir`. That's expected: the Pages commands ignore that file.
+
+**No command line?** In the dashboard, go to Workers & Pages → Create → Pages → Upload assets, and drag in the `public` folder.
+
+**From GitHub:** push this folder to a repo, then connect it under Workers & Pages → Create → Pages → Connect to Git. Leave the build command empty and set the build output directory to `public`.
+
+## Notes
+
+- The page loads the Archivo font from Google Fonts. If the font can't load, it falls back to the system font. To self-host the font, put the font files in `public/` and remove `fonts.googleapis.com` / `fonts.gstatic.com` from `_headers`.
+- If you add scripts or images from other sites, add those sites to the `Content-Security-Policy` line in `public/_headers`, or the browser will block them.
+- Settings (roll width, margins, gap, resolution, etc.) are remembered in each visitor's browser.

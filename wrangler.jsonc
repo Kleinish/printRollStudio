@@ -1,0 +1,18 @@
+// Cloudflare Workers config: serves ./public as static assets (no Worker script needed).
+// Deploy with:  npm run deploy        (or: npx wrangler deploy)
+// For Cloudflare Pages use:  npm run deploy:pages   (this file is ignored by Pages)
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "printrollstudio",
+  "compatibility_date": "2026-11-30",
+  "assets": {
+    "directory": "./public"
+  },
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true
+    }
+  }
+}

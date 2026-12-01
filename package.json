@@ -1,0 +1,15 @@
+{
+  "name": "printrollstudio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Crop photos to standard frame sizes and pack them onto a 24in roll for large-format printing.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "dev:pages": "wrangler pages dev public",
+    "deploy:pages": "wrangler pages deploy public --project-name printrollstudio"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}
