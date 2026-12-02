@@ -157,7 +157,6 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
       <label>Edge margin (in)<input type="number" id="sMargin" min="0" max="2" step="0.05"></label>
       <label>Gap between prints (in)<input type="number" id="sGap" min="0" max="2" step="0.05"></label>
       <label>Max sheet length (in)<input type="number" id="sMax" min="10" max="600" step="1"></label>
-      <label class="full">Cost per linear inch of roll ($)<input type="number" id="sRate" min="0" max="100" step="0.01" inputmode="decimal"></label>
       <label class="full">Output resolution<select id="sPpi">
         <option value="360">360 ppi</option><option value="300">300 ppi</option><option value="240">240 ppi</option><option value="180">180 ppi</option></select></label>
       <label class="full">New photos default to<select id="sDef"></select></label>
@@ -249,7 +248,7 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
 /* ---------- state ---------- */
 const BASE_SIZES=['4x6','5x7','8x10','8.5x11','11x14','12x18','16x20','20x24'];
 const st={
-  set:{roll:24,margin:0.25,gap:0.25,maxLen:100,ppi:360,rot:true,marks:true,def:'5x7',custom:'',rate:0.40},
+  set:{roll:24,margin:0.25,gap:0.25,maxLen:100,ppi:360,rot:true,marks:true,def:'5x7',custom:''},
   photos:[],place:[],sel:null,undo:[],editIdx:-1,seq:0
 };
 try{const s=JSON.parse(localStorage.getItem('rps-settings')||'null');if(s)Object.assign(st.set,s)}catch(e){}
@@ -406,10 +405,11 @@ function sheetLen(si,place=st.place){
   let m=0;for(const pl of place)if(pl.sheet===si){const r=rect(pl);m=Math.max(m,r.y+r.h)}
   return Math.ceil((m+st.set.margin)*4)/4;
 }
-// Estimated cost: each sheet is billed by its length on the roll (linear inches × rate)
+// Estimated cost: each sheet is billed by its length on the 24" roll. Fixed price, not a user setting.
+const RATE=0.40;// dollars per linear inch
 const money=v=>'$'+v.toFixed(2);
 function rollLength(place=st.place){let L=0;for(let i=0;i<sheetCount(place);i++)L+=sheetLen(i,place);return L}
-function estCost(place=st.place){return rollLength(place)*st.set.rate}
+function estCost(place=st.place){return rollLength(place)*RATE}
 // e.g. "24x31.5-9-prints-2026-12-01" (several sheets: "24x31.5+24x18-12-prints-…")
 function layoutName(place=st.place){
   const n=place.length,dimsTxt=Array.from({length:sheetCount(place)},(_,i)=>`${fmt(st.set.roll)}x${fmt(sheetLen(i,place))}`).join('+');
@@ -538,7 +538,7 @@ function drawSheets(){
       if(bad.has(pl.key)){c.strokeStyle='#e11d48';c.lineWidth=3;c.setLineDash([6,4]);c.strokeRect(X+1.5,Y+1.5,W-3,H-3);c.setLineDash([])}
       if(pl.key===st.sel){c.strokeStyle='#d1006c';c.lineWidth=3;c.strokeRect(X-1.5,Y-1.5,W+3,H+3)}
     }
-    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'} · ${money(len*S.rate)}`}
+    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'} · ${money(len*RATE)}`}
   }
 }
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
@@ -553,7 +553,7 @@ function renderStats(){
   for(let i=0;i<n;i++)len+=sheetLen(i);
   for(const pl of st.place){const r=rect(pl);area+=r.w*r.h}
   const used=len?area/(len*st.set.roll)*100:0;
-  $('stats').innerHTML=st.place.length?`<span><b>${st.place.length}</b>prints</span><span><b>${n}</b>sheet${n>1?'s':''}</span><span><b>${fmt(len)} in</b>of roll (${fmt(len/12)} ft)</span><span><b>${Math.round(used)}%</b>paper used</span><span class="cost" title="${fmt(len)} linear in × ${money(st.set.rate)} per inch"><b>${money(len*st.set.rate)}</b>est. cost</span>`:'';
+  $('stats').innerHTML=st.place.length?`<span><b>${st.place.length}</b>prints</span><span><b>${n}</b>sheet${n>1?'s':''}</span><span><b>${fmt(len)} in</b>of roll (${fmt(len/12)} ft)</span><span><b>${Math.round(used)}%</b>paper used</span><span class="cost" title="${fmt(len)} linear in × ${money(RATE)} per inch"><b>${money(len*RATE)}</b>est. cost</span>`:'';
   $('btnPdf').disabled=$('btnJpg').disabled=$('btnReprint').disabled=!st.place.length||busy;
   $('btnSaveProj').disabled=!st.photos.length||busy;
   const msgs=[],ov=overlaps(),tw=tooWide();
@@ -677,18 +677,16 @@ $('ov').addEventListener('pointerdown',e=>{if(e.target===$('ov'))closeEditor()})
 /* ---------- settings ---------- */
 const SET=[['sRoll','roll',6,64],['sMargin','margin',0,2],['sGap','gap',0,2],['sMax','maxLen',10,600]];
 function syncSettings(){
-  const S=st.set;SET.forEach(([id,k])=>$(id).value=S[k]);$('sRate').value=S.rate.toFixed(2);$('sPpi').value=S.ppi;$('sRot').checked=S.rot;$('sMarks').checked=S.marks;$('sCustom').value=S.custom;
+  const S=st.set;SET.forEach(([id,k])=>$(id).value=S[k]);$('sPpi').value=S.ppi;$('sRot').checked=S.rot;$('sMarks').checked=S.marks;$('sCustom').value=S.custom;
   $('sDef').innerHTML=sizeOptions(S.def);setSummary();
 }
 function saveSettings(){try{localStorage.setItem('rps-settings',JSON.stringify(st.set))}catch(e){}setSummary()}
-function setSummary(){const S=st.set;$('setSum').textContent=`${fmt(S.roll)}" roll · ${S.ppi} ppi · ${money(S.rate)}/in`}
+function setSummary(){const S=st.set;$('setSum').textContent=`${fmt(S.roll)}" roll · ${fmt(S.gap)}" gap · ${S.ppi} ppi`}
 try{if(localStorage.getItem('rps-settings-open')==='1')$('settings').open=true}catch(e){}
 $('settings').addEventListener('toggle',()=>{try{localStorage.setItem('rps-settings-open',$('settings').open?'1':'0')}catch(e){}});
 SET.forEach(([id,k,a,b])=>$(id).addEventListener('change',e=>{const v=parseFloat(e.target.value);st.set[k]=isFinite(v)?clamp(v,a,b):st.set[k];
   if(st.set.maxLen<2*st.set.margin+2)st.set.maxLen=2*st.set.margin+2;e.target.value=st.set[k];saveSettings();repack()}));
 $('sPpi').onchange=e=>{st.set.ppi=+e.target.value;saveSettings()};
-// the rate only changes the estimate, so it must not re-pack the roll
-$('sRate').addEventListener('change',e=>{const v=parseFloat(e.target.value);if(isFinite(v))st.set.rate=clamp(v,0,100);e.target.value=st.set.rate.toFixed(2);saveSettings();renderStats();drawSheets();rpSync()});
 $('sRot').onchange=e=>{st.set.rot=e.target.checked;saveSettings();repack()};
 $('sMarks').onchange=e=>{st.set.marks=e.target.checked;saveSettings();drawSheets()};
 $('sDef').onchange=e=>{st.set.def=e.target.value;saveSettings()};
@@ -922,7 +920,6 @@ async function openProject(file){
     const S=j.settings||{};
     for(const [,k,lo,hi] of SET)if(isFinite(+S[k]))st.set[k]=clamp(+S[k],lo,hi);
     if([360,300,240,180].includes(+S.ppi))st.set.ppi=+S.ppi;
-    if(isFinite(+S.rate)&&S.rate!==null)st.set.rate=clamp(+S.rate,0,100);
     for(const k of ['rot','marks'])if(typeof S[k]==='boolean')st.set[k]=S[k];
     if(typeof S.custom==='string')st.set.custom=S.custom;
     for(const p of photos)if(!sizes().includes(p.size))st.set.custom=(st.set.custom?st.set.custom+', ':'')+p.size;
