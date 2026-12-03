@@ -114,6 +114,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .rprow{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:10px;align-items:center}
 .rprow canvas{width:48px;height:48px;border-radius:5px}
 .rprow .nm{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats .cost b{color:var(--accent)}
 .vsep{width:1px;align-self:stretch;margin:6px 2px;background:var(--line)}
 #setSum{font-weight:400;margin-left:6px;font-size:12.5px}
 .lh .btn.sm{gap:5px}
@@ -404,6 +405,11 @@ function sheetLen(si,place=st.place){
   let m=0;for(const pl of place)if(pl.sheet===si){const r=rect(pl);m=Math.max(m,r.y+r.h)}
   return Math.ceil((m+st.set.margin)*4)/4;
 }
+// Estimated cost: each sheet is billed by its length on the 24" roll. Fixed price, not a user setting.
+const RATE=0.40;// dollars per linear inch
+const money=v=>'$'+v.toFixed(2);
+function rollLength(place=st.place){let L=0;for(let i=0;i<sheetCount(place);i++)L+=sheetLen(i,place);return L}
+function estCost(place=st.place){return rollLength(place)*RATE}
 // e.g. "24x31.5-9-prints-2026-12-01" (several sheets: "24x31.5+24x18-12-prints-…")
 function layoutName(place=st.place){
   const n=place.length,dimsTxt=Array.from({length:sheetCount(place)},(_,i)=>`${fmt(st.set.roll)}x${fmt(sheetLen(i,place))}`).join('+');
@@ -532,7 +538,7 @@ function drawSheets(){
       if(bad.has(pl.key)){c.strokeStyle='#e11d48';c.lineWidth=3;c.setLineDash([6,4]);c.strokeRect(X+1.5,Y+1.5,W-3,H-3);c.setLineDash([])}
       if(pl.key===st.sel){c.strokeStyle='#d1006c';c.lineWidth=3;c.strokeRect(X-1.5,Y-1.5,W+3,H+3)}
     }
-    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'}`}
+    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'} · ${money(len*RATE)}`}
   }
 }
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
@@ -547,7 +553,7 @@ function renderStats(){
   for(let i=0;i<n;i++)len+=sheetLen(i);
   for(const pl of st.place){const r=rect(pl);area+=r.w*r.h}
   const used=len?area/(len*st.set.roll)*100:0;
-  $('stats').innerHTML=st.place.length?`<span><b>${st.place.length}</b>prints</span><span><b>${n}</b>sheet${n>1?'s':''}</span><span><b>${fmt(len)} in</b>of roll (${fmt(len/12)} ft)</span><span><b>${Math.round(used)}%</b>paper used</span>`:'';
+  $('stats').innerHTML=st.place.length?`<span><b>${st.place.length}</b>prints</span><span><b>${n}</b>sheet${n>1?'s':''}</span><span><b>${fmt(len)} in</b>of roll (${fmt(len/12)} ft)</span><span><b>${Math.round(used)}%</b>paper used</span><span class="cost" title="${fmt(len)} linear in × ${money(RATE)} per inch"><b>${money(len*RATE)}</b>est. cost</span>`:'';
   $('btnPdf').disabled=$('btnJpg').disabled=$('btnReprint').disabled=!st.place.length||busy;
   $('btnSaveProj').disabled=!st.photos.length||busy;
   const msgs=[],ov=overlaps(),tw=tooWide();
@@ -960,7 +966,7 @@ function renderReprint(){
 function rpSync(){
   if(!$('rpOv').classList.contains('on'))return;
   const pl=rpPlace();
-  $('rpSum').textContent=pl.length?`${pl.length} print${pl.length>1?'s':''} on ${sheetCount(pl)>1?sheetCount(pl)+' sheets: ':''}${Array.from({length:sheetCount(pl)},(_,i)=>`${fmt(st.set.roll)} × ${fmt(sheetLen(i,pl))} in`).join(', ')}`:'Choose how many of each photo to reprint.';
+  $('rpSum').textContent=pl.length?`${pl.length} print${pl.length>1?'s':''} on ${sheetCount(pl)>1?sheetCount(pl)+' sheets: ':''}${Array.from({length:sheetCount(pl)},(_,i)=>`${fmt(st.set.roll)} × ${fmt(sheetLen(i,pl))} in`).join(', ')} · est. ${money(estCost(pl))}`:'Choose how many of each photo to reprint.';
   $('rpPdf').disabled=!pl.length||busy;
 }
 $('rpList').addEventListener('click',e=>{
