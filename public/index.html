@@ -115,6 +115,8 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .rprow canvas{width:48px;height:48px;border-radius:5px}
 .rprow .nm{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stats .cost b{color:var(--accent)}
+.pk{display:inline-grid;grid-template-columns:auto auto}
+.pk button{min-height:32px;padding:0 12px;font-size:13px;white-space:nowrap}
 .vsep{width:1px;align-self:stretch;margin:6px 2px;background:var(--line)}
 #setSum{font-weight:400;margin-left:6px;font-size:12.5px}
 .lh .btn.sm{gap:5px}
@@ -203,7 +205,12 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
     <button class="btn sm" id="tReprint" disabled title="Reprint this photo on a short sheet">Reprint</button>
     <button class="btn sm" id="tDel" disabled title="Remove this copy (Delete)">Remove copy</button>
     <button class="btn sm" id="tUndo" disabled title="Undo layout change (Ctrl+Z)">Undo</button>
-    <button class="btn sm" id="tPack" title="Re-arrange everything to use the least paper">Re-pack</button>
+    <span class="info" id="packState" aria-live="polite"></span>
+    <div class="seg pk" role="group" aria-label="Packing method">
+      <button id="pkBest" title="Use the least paper. Some cuts may stop partway across.">Best fit</button>
+      <button id="pkCuts" title="Every cut runs edge to edge, so prints come apart on a paper trimmer">Straight cuts</button>
+    </div>
+    <button class="btn sm" id="tPack" title="Re-arrange everything with the selected packing method">Re-pack</button>
   </div>
   <p class="warnbar" id="warn" hidden></p>
   <div class="sheets" id="sheets"></div>
@@ -248,7 +255,7 @@ kbd{font:12px Archivo,sans-serif;border:1px solid var(--line);border-bottom-widt
 /* ---------- state ---------- */
 const BASE_SIZES=['4x6','5x7','8x10','8.5x11','11x14','12x18','16x20','20x24'];
 const st={
-  set:{roll:24,margin:0.25,gap:0.25,maxLen:100,ppi:360,rot:true,marks:true,def:'5x7',custom:''},
+  set:{roll:24,margin:0.25,gap:0.25,maxLen:100,ppi:360,rot:true,marks:true,def:'5x7',custom:'',pack:'best'},
   photos:[],place:[],sel:null,undo:[],editIdx:-1,seq:0
 };
 try{const s=JSON.parse(localStorage.getItem('rps-settings')||'null');if(s)Object.assign(st.set,s)}catch(e){}
@@ -327,74 +334,163 @@ $('btnAdd').onclick=()=>$('file').click();
 $('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 $('btnClearSamples').onclick=()=>{st.photos=st.photos.filter(p=>!p.sample);repack()};
 
-/* ---------- packing (skyline, bottom-left) ---------- */
-function fitAt(sky,i,w,W){
-  const x=sky[i].x;if(x+w>W+1e-6)return -1;
-  let y=0,rem=w,j=i;
-  while(rem>1e-6){if(j>=sky.length)return -1;y=Math.max(y,sky[j].y);rem-=sky[j].w;j++}
-  return y;
-}
-function addSky(sky,x,y,w){
-  const out=[];
-  for(const s of sky){const e=s.x+s.w;
-    if(e<=x+1e-6||s.x>=x+w-1e-6){out.push(s);continue}
-    if(s.x<x)out.push({x:s.x,y:s.y,w:x-s.x});
-    if(e>x+w)out.push({x:x+w,y:s.y,w:e-x-w});}
-  out.push({x,y,w});out.sort((a,b)=>a.x-b.x);
-  const m=[];for(const s of out){const l=m[m.length-1];if(l&&Math.abs(l.y-s.y)<1e-6)l.w+=s.w;else m.push({...s})}
-  return m;
-}
-// Greedy packing depends on item order and orientation, so try a few combinations and keep the shortest roll.
+/* ---------- packing ----------
+   Two modes, picked in the roll toolbar:
+   - best: MaxRects. Tracks every empty rectangle, so pockets under wide prints get filled.
+   - cuts: guillotine. Every print is split off its free area with one straight cut, so the whole
+           sheet can be taken apart with edge-to-edge cuts on a trimmer.
+   Both run a quick greedy pass first (several sort orders and turning rules), then a short
+   randomized search in the background that swaps, moves and turns prints and keeps improvements. */
 const ORDERS=[(a,b)=>Math.max(b.w,b.h)-Math.max(a.w,a.h)||b.w*b.h-a.w*a.h,(a,b)=>b.w*b.h-a.w*a.h,(a,b)=>Math.min(b.w,b.h)-Math.min(a.w,a.h)||b.w*b.h-a.w*a.h];
-function packItems(items){
-  const S=st.set;let best=null;
-  for(const order of ORDERS)for(const orient of S.rot?['auto','across','along']:['auto']){
-    const out=packOnce([...items].sort(order),orient),L=packLength(out,items);
-    if(!best||L<best.L-1e-6)best={out,L};
-  }
-  return best?best.out:[];
+const PE=1e-6;
+function packGeom(){const S=st.set,G=S.gap,UW=S.roll-2*S.margin;return{S,G,UW,W:UW+G,H:Math.max(1,S.maxLen-2*S.margin)+G}}
+// orientation choices for one item; 'fixed' keeps the orientation the search gave it
+function orients(it,mode,g){
+  let c=[{w:it.w,h:it.h}];
+  if(mode!=='fixed'&&st.set.rot&&it.w!==it.h){c.push({w:it.h,h:it.w});
+    if(mode==='across'||mode==='along'){const p=c.filter(o=>(mode==='across'?o.w>=o.h:o.w<=o.h)&&o.w<=g.UW+PE);if(p.length)c=p}}
+  return c.filter(o=>o.w<=g.UW+PE);
 }
-function packLength(out,items){
-  const by=new Map(items.map(it=>[it.key,it])),len=[];
-  for(const pl of out){const it=by.get(pl.key),h=pl.rot?it.w:it.h;len[pl.sheet]=Math.max(len[pl.sheet]||0,pl.y+h)}
-  return len.reduce((a,b)=>a+(b||0),0)+len.length*1000;// fewer sheets first, then less paper
-}
-function packOnce(items,orient){
-  const S=st.set,G=S.gap,UW=S.roll-2*S.margin,W=UW+G,ML=Math.max(1,S.maxLen-2*S.margin);
-  const sheets=[],out=[];
+// lay out items in the given order. rule: 'BL' (MaxRects) or a guillotine split rule.
+function packRun(items,algo,rule,mode){
+  const g=packGeom(),sheets=[],out=[];
+  const newSheet=()=>{const s={free:[{x:0,y:0,w:g.W,h:g.H,open:true}]};sheets.push(s);return s};
   for(const it of items){
-    let cands=[{w:it.w,h:it.h,rot:false}];
-    if(S.rot&&it.w!==it.h)cands.push({w:it.h,h:it.w,rot:true});
-    // 'across' lays the long side across the roll, 'along' lays it down the roll, when that still fits
-    if(orient!=='auto'&&cands.length>1){const pick=cands.filter(c=>orient==='across'?c.w>=c.h:c.w<=c.h).filter(c=>c.w<=UW+1e-6);if(pick.length)cands=pick}
-    const ok=cands.filter(c=>c.w<=UW+1e-6);
     let best=null;
     for(let si=0;si<sheets.length&&!best;si++){
-      const sky=sheets[si];
-      for(const c of ok)for(let i=0;i<sky.length;i++){
-        const y=fitAt(sky,i,c.w+G,W);if(y<0||y+c.h>ML+1e-6)continue;
-        const score=y+c.h;
-        if(!best||score<best.score-1e-6||(Math.abs(score-best.score)<1e-6&&sky[i].x<best.x))best={si,x:sky[i].x,y,c,score};
-      }
+      for(const o of orients(it,mode,g)){const w=o.w+g.G,h=o.h+g.G;
+        sheets[si].free.forEach((f,k)=>{if(w>f.w+PE||h>f.h+PE)return;const s1=f.y+h,s2=f.x;
+          if(!best||s1<best.s1-PE||(Math.abs(s1-best.s1)<PE&&s2<best.s2))best={si,k,f,o,w,h,s1,s2}});}
     }
-    if(!best){
-      sheets.push([{x:0,y:0,w:W}]);
-      const c=ok.length?ok.reduce((a,b)=>a.h<=b.h?a:b):cands[0];
-      best={si:sheets.length-1,x:0,y:0,c};
+    if(!best){// start a new sheet; a print too big for any sheet still goes on one, and the warning shows it
+      const s=newSheet(),os=orients(it,mode,g),o=os.length?os.reduce((a,b)=>a.h<=b.h?a:b):{w:it.w,h:it.h};
+      best={si:sheets.length-1,k:0,f:s.free[0],o,w:Math.min(o.w+g.G,g.W),h:Math.min(o.h+g.G,g.H)};
     }
-    sheets[best.si]=addSky(sheets[best.si],best.x,best.y+best.c.h+G,best.c.w+G);
-    out.push({key:it.key,pid:it.pid,sheet:best.si,x:S.margin+best.x,y:S.margin+best.y,rot:best.c.rot});
+    const sh=sheets[best.si],r={x:best.f.x,y:best.f.y,w:best.w,h:best.h};
+    if(algo==='cuts')guilloSplit(sh,best.k,r,rule);else maxrectsSplit(sh,r);
+    out.push({key:it.key,pid:it.pid,sheet:best.si,x:st.set.margin+r.x,y:st.set.margin+r.y,rot:best.o.w!==it.ow});
   }
   return out;
 }
+function maxrectsSplit(sh,r){
+  const nf=[];
+  for(const f of sh.free){
+    if(r.x>=f.x+f.w-PE||r.x+r.w<=f.x+PE||r.y>=f.y+f.h-PE||r.y+r.h<=f.y+PE){nf.push(f);continue}
+    if(r.x>f.x+PE)nf.push({x:f.x,y:f.y,w:r.x-f.x,h:f.h});
+    if(r.x+r.w<f.x+f.w-PE)nf.push({x:r.x+r.w,y:f.y,w:f.x+f.w-r.x-r.w,h:f.h});
+    if(r.y>f.y+PE)nf.push({x:f.x,y:f.y,w:f.w,h:r.y-f.y});
+    if(r.y+r.h<f.y+f.h-PE)nf.push({x:f.x,y:r.y+r.h,w:f.w,h:f.y+f.h-r.y-r.h});
+  }
+  const inside=(a,b)=>a.x>=b.x-PE&&a.y>=b.y-PE&&a.x+a.w<=b.x+b.w+PE&&a.y+a.h<=b.y+b.h+PE;
+  sh.free=nf.filter((a,i)=>a.w>PE&&a.h>PE&&!nf.some((b,j)=>j!==i&&inside(a,b)&&(!inside(b,a)||j<i)));
+}
+function guilloSplit(sh,k,r,rule){
+  const f=sh.free[k];sh.free.splice(k,1);
+  const rw=f.w-r.w,th=f.h-r.h;let across;
+  if(f.open)across=true;// the open end of a sheet is always cut straight across the roll
+  else if(rule==='SAS')across=rw<=th;else if(rule==='LAS')across=rw>th;else if(rule==='MINA')across=rw*r.h>r.w*th;else across=rw*r.h<=r.w*th;
+  if(across){if(rw>PE)sh.free.push({x:f.x+r.w,y:f.y,w:rw,h:r.h});if(th>PE)sh.free.push({x:f.x,y:f.y+r.h,w:f.w,h:th,open:f.open})}
+  else{if(rw>PE)sh.free.push({x:f.x+r.w,y:f.y,w:rw,h:f.h});if(th>PE)sh.free.push({x:f.x,y:f.y+r.h,w:r.w,h:th})}
+}
+function packLength(out,items){
+  const by=new Map(items.map(it=>[it.key,it])),len=[];
+  for(const pl of out){const it=by.get(pl.key),h=pl.rot?it.ow:it.oh;len[pl.sheet]=Math.max(len[pl.sheet]||0,pl.y+h)}
+  return len.reduce((a,b)=>a+(b||0),0)+len.length*1000;// fewer sheets first, then less paper
+}
+const RULES={best:['BL'],cuts:['SAS','LAS','MINA','MAXA']};
+// fast deterministic pass: every order x turning rule x split rule, keep the shortest
+function packGreedy(items,algo){
+  items=items.map(it=>({...it,ow:it.w,oh:it.h}));
+  let best=null;
+  for(const order of ORDERS){const seq=[...items].sort(order);
+    for(const mode of st.set.rot?['auto','across','along']:['auto'])for(const rule of RULES[algo]){
+      const out=packRun(seq,algo,rule,mode),L=packLength(out,items);
+      if(!best||L<best.L-PE)best={out,L,seq,rule};
+    }}
+  return best||{out:[],L:0,seq:[],rule:RULES[algo][0]};
+}
+// randomized search, resumable in slices so it can run in the background
+function makeSearch(items,algo,start){
+  let seed=items.length*7919+1;const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+  // freeze the greedy winner's orientations so the search can flip them one at a time
+  const rotOf=new Map(start.out.map(pl=>[pl.key,pl.rot]));
+  let cur=start.seq.map(it=>rotOf.get(it.key)?{...it,w:it.oh,h:it.ow}:{...it}),curL=start.L,best=start,rules=RULES[algo];
+  const all=items.map(it=>({...it,ow:it.w,oh:it.h}));
+  return{best:()=>best,step(ms){
+    const until=performance.now()+ms;
+    while(performance.now()<until&&cur.length>1){
+      const nxt=cur.slice(),i=rnd()*nxt.length|0,j=rnd()*nxt.length|0,m=rnd();
+      if(m<0.45)[nxt[i],nxt[j]]=[nxt[j],nxt[i]];
+      else if(m<0.75){const [x]=nxt.splice(i,1);nxt.splice(j,0,x)}
+      else if(st.set.rot){const t=nxt[i];nxt[i]={...t,w:t.h,h:t.w}}
+      const rule=rules[rnd()*rules.length|0],out=packRun(nxt,algo,rule,'fixed'),L=packLength(out,all);
+      if(L<=curL+PE){cur=nxt;curL=L}
+      if(L<best.L-PE)best={out,L,seq:nxt,rule};
+    }
+  }};
+}
+function itemsFor(counts){// counts: Map pid -> copies, or null for the whole roll
+  const items=[];
+  for(const p of st.photos){const n=counts?(counts.get(p.id)||0):p.qty,{w,h}=dims(p);
+    for(let c=0;c<n;c++)items.push({key:counts?`r${p.id}:${c}`:`${p.id}:${c}`,pid:p.id,w,h})}
+  return items;
+}
+// synchronous pack with an optional search budget (used for reprint sheets)
+function packItems(items,searchMs=0){
+  const g=packGreedy(items,st.set.pack);
+  if(!searchMs||items.length<2)return g.out;
+  const s=makeSearch(items,st.set.pack,g);s.step(searchMs);return s.best().out;
+}
+// background improvement: a fast layout appears at once, then a tighter one replaces it if found
+let packJob=0;
 function repack(keepUndo){
   if(!keepUndo)pushUndo();
-  const items=[];
-  for(const p of st.photos){const {w,h}=dims(p);for(let c=0;c<p.qty;c++)items.push({key:`${p.id}:${c}`,pid:p.id,w,h})}
-  st.place=packItems(items);
+  const items=itemsFor(null),g=packGreedy(items,st.set.pack);
+  st.place=g.out;st.layoutRev=(st.layoutRev||0)+1;
   if(st.sel&&!st.place.some(pl=>pl.key===st.sel))st.sel=null;
   renderAll();
+  const job=++packJob,rev=st.layoutRev,s=makeSearch(items,st.set.pack,g),t0=performance.now(),BUDGET=items.length>60?1500:900;
+  if(items.length<2)return;
+  $('packState').textContent='Optimizing…';
+  const slice=()=>{
+    if(job!==packJob)return;
+    if(st.layoutRev!==rev||drag){$('packState').textContent='';return}// the person moved something: leave their layout alone
+    s.step(24);
+    if(performance.now()-t0<BUDGET){setTimeout(slice,0);return}
+    $('packState').textContent='';
+    const b=s.best();
+    if(b.L<g.L-PE){
+      const before=rollLength(),selKey=st.sel;st.place=b.out;st.layoutRev++;
+      if(selKey&&!st.place.some(pl=>pl.key===selKey))st.sel=null;
+      renderAll();toast(`Found a tighter layout: ${fmt(before)} → ${fmt(rollLength())} in of roll.`,3500);
+    }
+  };
+  setTimeout(slice,0);
 }
+
+/* ---------- straight-cut check and cut lines (preview only) ---------- */
+// Returns the cut lines that take the prints apart edge to edge, or null if that isn't possible.
+function cutLines(rs,box){
+  if(rs.length<=1)return[];
+  for(const ax of['y','x']){const d=ax==='x'?'w':'h';
+    const ends=[...new Set(rs.map(r=>r[ax]+r[d]))].sort((a,b)=>a-b);
+    for(const c of ends){
+      const A=rs.filter(r=>r[ax]+r[d]<=c+1e-4),B=rs.filter(r=>r[ax]>=c-1e-4);
+      if(!A.length||!B.length||A.length+B.length!==rs.length)continue;
+      const pos=(c+Math.min(...B.map(r=>r[ax])))/2;
+      const seg=ax==='y'?{x1:box.x,y1:pos,x2:box.x+box.w,y2:pos}:{x1:pos,y1:box.y,x2:pos,y2:box.y+box.h};
+      const bA=ax==='y'?{...box,h:pos-box.y}:{...box,w:pos-box.x},bB=ax==='y'?{...box,y:pos,h:box.y+box.h-pos}:{...box,x:pos,w:box.x+box.w-pos};
+      const la=cutLines(A,bA),lb=cutLines(B,bB);
+      if(la&&lb)return[seg,...la,...lb];
+    }
+  }
+  return null;
+}
+function sheetCuts(si){
+  const rs=st.place.filter(pl=>pl.sheet===si).map(rect),S=st.set;
+  return cutLines(rs,{x:S.margin,y:S.margin,w:S.roll-2*S.margin,h:sheetLen(si)-2*S.margin});
+}
+
 
 /* ---------- geometry helpers ---------- */
 const photo=id=>st.photos.find(p=>p.id===id);
@@ -427,7 +523,7 @@ function overlaps(){
 function tooWide(){const UW=st.set.roll-2*st.set.margin;return st.photos.filter(p=>{const d=dims(p);return Math.min(d.w,d.h)>UW+1e-6||(!st.set.rot&&d.w>UW+1e-6)})}
 
 /* ---------- undo ---------- */
-function pushUndo(){st.undo.push(JSON.stringify(st.place));if(st.undo.length>60)st.undo.shift()}
+function pushUndo(){st.layoutRev=(st.layoutRev||0)+1;st.undo.push(JSON.stringify(st.place));if(st.undo.length>60)st.undo.shift()}
 function undo(){
   if(!st.undo.length)return;
   const prev=JSON.parse(st.undo.pop());
@@ -538,7 +634,12 @@ function drawSheets(){
       if(bad.has(pl.key)){c.strokeStyle='#e11d48';c.lineWidth=3;c.setLineDash([6,4]);c.strokeRect(X+1.5,Y+1.5,W-3,H-3);c.setLineDash([])}
       if(pl.key===st.sel){c.strokeStyle='#d1006c';c.lineWidth=3;c.strokeRect(X-1.5,Y-1.5,W+3,H+3)}
     }
-    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'} · ${money(len*RATE)}`}
+    let cutNote='';
+    if(S.pack==='cuts'){const cl=sheetCuts(v.si);
+      if(cl){c.save();c.strokeStyle='rgba(209,0,108,.85)';c.lineWidth=1;c.setLineDash([5,4]);c.beginPath();
+        for(const l of cl){c.moveTo(RUL+l.x1*k,TOP+l.y1*k);c.lineTo(RUL+l.x2*k,TOP+l.y2*k)}c.stroke();c.restore();cutNote=` · ${cl.length} straight cut${cl.length===1?'':'s'}`}
+      else cutNote=' · needs a partial cut';}
+    const sl=$('sl'+v.si);if(sl){const k=st.place.filter(pl=>pl.sheet===v.si).length;sl.textContent=`${fmt(S.roll)} × ${fmt(len)} in · ${k} print${k===1?'':'s'} · ${money(len*RATE)}${cutNote}`}
   }
 }
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect?c.roundRect(x,y,w,h,r):c.rect(x,y,w,h)}
@@ -558,6 +659,8 @@ function renderStats(){
   $('btnSaveProj').disabled=!st.photos.length||busy;
   const msgs=[],ov=overlaps(),tw=tooWide();
   if(ov.size)msgs.push(`${ov.size} prints overlap (dashed red). Move them apart or press Re-pack.`);
+  if(st.set.pack==='cuts'&&!ov.size){const bad=Array.from({length:sheetCount()},(_,i)=>i).filter(i=>!sheetCuts(i));
+    if(bad.length)msgs.push(`Sheet ${bad.map(i=>i+1).join(', ')} can't be cut apart with straight edge-to-edge cuts after your changes. Press Re-pack to fix.`)}
   if(tw.length)msgs.push(`Too wide for a ${fmt(st.set.roll)}" roll: ${tw.map(p=>esc(p.name)+' ('+p.size+')').join(', ')}.`);
   $('warn').hidden=!msgs.length;$('warn').innerHTML=msgs.join(' ');
 }
@@ -593,7 +696,7 @@ $('sheets').addEventListener('pointermove',e=>{
   drag.moved=true;v.cv.style.cursor='grabbing';
   requestAnimationFrame(()=>{drawSheets();renderSel()});
 });
-const endDrag=()=>{if(!drag)return;if(drag.moved){st.undo.push(drag.start);renderStats();renderSheets()}drag=null;renderSel()};
+const endDrag=()=>{if(!drag)return;if(drag.moved){st.undo.push(drag.start);st.layoutRev=(st.layoutRev||0)+1;renderStats();renderSheets()}drag=null;renderSel()};
 $('sheets').addEventListener('pointerup',endDrag);$('sheets').addEventListener('pointercancel',endDrag);
 $('sheets').addEventListener('dblclick',e=>{if(st.sel)editSel()});
 function rotSel(){
@@ -609,6 +712,8 @@ function delSel(){
   p.qty--;removeLastCopy(p,true);
 }
 $('tRot').onclick=rotSel;$('tEdit').onclick=editSel;$('tDel').onclick=delSel;$('tUndo').onclick=undo;$('tPack').onclick=()=>repack();
+function syncPack(){$('pkBest').classList.toggle('on',st.set.pack!=='cuts');$('pkCuts').classList.toggle('on',st.set.pack==='cuts');$('pkBest').setAttribute('aria-pressed',st.set.pack!=='cuts');$('pkCuts').setAttribute('aria-pressed',st.set.pack==='cuts')}
+for(const [id,m] of [['pkBest','best'],['pkCuts','cuts']])$(id).onclick=()=>{if(st.set.pack===m)return;st.set.pack=m;saveSettings();syncPack();repack()};
 document.addEventListener('keydown',e=>{
   if(askClose){if(e.key==='Escape')askClose();return}
   if($('rpOv').classList.contains('on')){if(e.key==='Escape')closeReprint();return}
@@ -921,9 +1026,10 @@ async function openProject(file){
     for(const [,k,lo,hi] of SET)if(isFinite(+S[k]))st.set[k]=clamp(+S[k],lo,hi);
     if([360,300,240,180].includes(+S.ppi))st.set.ppi=+S.ppi;
     for(const k of ['rot','marks'])if(typeof S[k]==='boolean')st.set[k]=S[k];
+    if(S.pack==='best'||S.pack==='cuts')st.set.pack=S.pack;
     if(typeof S.custom==='string')st.set.custom=S.custom;
     for(const p of photos)if(!sizes().includes(p.size))st.set.custom=(st.set.custom?st.set.custom+', ':'')+p.size;
-    saveSettings();syncSettings();
+    saveSettings();syncSettings();syncPack();
     st.photos=photos;st.seq=photos.reduce((m,p)=>Math.max(m,p.id),0);st.sel=null;st.undo=[];
     const want=new Set(photos.flatMap(p=>Array.from({length:p.qty},(_,c)=>`${p.id}:${c}`)));
     const place=Array.isArray(j.place)?j.place.filter(pl=>pl&&want.has(pl.key)).map(pl=>({key:pl.key,pid:+pl.pid,sheet:Math.max(0,Math.round(+pl.sheet||0)),x:+pl.x||0,y:+pl.y||0,rot:!!pl.rot})):[];
@@ -951,10 +1057,10 @@ function openReprint(pid){
   $('rpOv').classList.add('on');renderReprint();
 }
 function closeReprint(){$('rpOv').classList.remove('on')}
-function rpPlace(){
+function rpPlace(searchMs=0){
   const items=[];
   for(const p of st.photos){const k=rp.n[p.id]||0,{w,h}=dims(p);for(let c=0;c<k;c++)items.push({key:`r${p.id}:${c}`,pid:p.id,w,h})}
-  return packItems(items);
+  return packItems(items,searchMs);
 }
 function renderReprint(){
   $('rpList').innerHTML=st.photos.map(p=>`<div class="rprow" data-id="${p.id}"><canvas></canvas>
@@ -974,7 +1080,7 @@ $('rpList').addEventListener('click',e=>{
   const id=+row.dataset.id;rp.n[id]=clamp((rp.n[id]||0)+(b.dataset.a==='p'?1:-1),0,50);
   b.parentElement.querySelector('span').textContent=rp.n[id];rpSync();
 });
-$('rpPdf').onclick=()=>{const pl=rpPlace();exportPdf(pl,'reprint-'+layoutName(pl))};
+$('rpPdf').onclick=()=>{const pl=rpPlace(400);exportPdf(pl,'reprint-'+layoutName(pl))};
 $('rpClose').onclick=closeReprint;
 $('rpOv').addEventListener('pointerdown',e=>{if(e.target===$('rpOv'))closeReprint()});
 $('btnReprint').onclick=()=>openReprint();
@@ -1007,7 +1113,7 @@ async function samples(){
   await addFiles(files,{sample:true,meta});
 }
 
-syncSettings();renderAll();samples();
+syncSettings();syncPack();renderAll();samples();
 }
 </script>
 </body>
